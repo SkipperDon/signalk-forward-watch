@@ -48,6 +48,7 @@ installations running the same Signal K version; not yet validated on OpenPlotte
 | **Enable audio alarm** | `false` | Plays a system beep on detection within 100m. Requires audio output on the host. |
 | **Confidence threshold** | `0.4` | Minimum detection confidence (0–1). Lower = more detections but more false positives. 0.4 is a good starting point. |
 | **Show detections in OpenCPN** | `true` | Sends detections to OpenCPN as AIS targets on the chart. Requires boat GPS. |
+| **Camera bearing offset** | `0` | Direction the camera faces relative to the bow. `0` = bow, `180` = stern, `90` = starboard, `270` = port. Use this if your camera is not mounted facing forward — detections will be plotted in the correct direction on the chart. |
 
 ---
 
