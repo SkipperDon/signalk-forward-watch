@@ -5,6 +5,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.2.6] — 2026-10-30
+
+### Added
+- **Camera bearing offset** (`camera_bearing_offset`) config option — set the direction the camera faces relative to the bow. `0` = bow (default, existing behaviour unchanged), `180` = stern, `90` = starboard, `270` = port. Detections are plotted in the correct direction on the chart for any camera mounting position.
+
+---
+
 ## [0.2.5] — 2026-10-07
 
 ### Added
