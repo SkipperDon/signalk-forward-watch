@@ -25,7 +25,8 @@ class GpsCalculator {
   // detection: {cx, cy, w, h, class_name, confidence} (cx/cy/w/h normalized 0-1)
   // boatLat/boatLon: decimal degrees (null if no GPS)
   // boatHeading: degrees true
-  calculate(detection, boatLat, boatLon, boatHeading) {
+  // cameraOffset: degrees added to heading before bearing calc (0=bow, 180=stern, 90=starboard, 270=port)
+  calculate(detection, boatLat, boatLon, boatHeading, cameraOffset = 0) {
     if (boatLat === null || boatLon === null) return null;
 
     // Monocular depth estimate: larger box height = closer object
@@ -33,8 +34,8 @@ class GpsCalculator {
     const h = Math.max(0.01, Math.min(1.0, detection.h));
     const distance_m = Math.max(2, Math.min(500, 5 / h));
 
-    // Bearing: centre of frame = straight ahead; 60° FOV assumption
-    const bearing_deg = (boatHeading + ((detection.cx - 0.5) * 60) + 360) % 360;
+    // Bearing: centre of frame = camera direction; 60° FOV assumption
+    const bearing_deg = (boatHeading + cameraOffset + ((detection.cx - 0.5) * 60) + 360) % 360;
 
     const dest = _destinationPoint(boatLat, boatLon, distance_m, bearing_deg);
 

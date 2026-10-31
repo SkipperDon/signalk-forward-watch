@@ -99,6 +99,14 @@ module.exports = function(app) {
           description: 'Life-safety override: Objects within this distance raise alerts immediately, skipping persistence checks.',
           default: 75,
           minimum: 1
+        },
+        camera_bearing_offset: {
+          type: 'number',
+          title: 'Camera bearing offset (degrees)',
+          description: 'Direction the camera faces relative to the bow. 0 = bow, 180 = stern, 90 = starboard, 270 = port. Detections are plotted in this direction on the chart.',
+          default: 0,
+          minimum: 0,
+          maximum: 359
         }
       },
       required: ['camera_ip', 'camera_user', 'camera_pass']
@@ -201,7 +209,7 @@ module.exports = function(app) {
 
           // Enrich detections with GPS position
           const enriched = detections.map(d => {
-            const gps = this.gpsCalc.calculate(d, boatLat, boatLon, boatHeading);
+            const gps = this.gpsCalc.calculate(d, boatLat, boatLon, boatHeading, options.camera_bearing_offset || 0);
             return Object.assign({}, d, gps ? {
               position: { latitude: gps.lat, longitude: gps.lon },
               distance: gps.distance_m,
