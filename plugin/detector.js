@@ -60,6 +60,21 @@ class Detector {
     });
   }
 
+  detectWithTimeout(imagePath, confidenceThreshold = 0.4, timeoutMs = 15000) {
+    let timer;
+    const detectPromise = this.detect(imagePath, confidenceThreshold)
+      .then(result => { clearTimeout(timer); return result; });
+    const timeoutPromise = new Promise(resolve => {
+      timer = setTimeout(() => {
+        this.app.debug('Detector timeout after ' + timeoutMs + 'ms — restarting worker');
+        this.terminate();
+        this.init().catch(err => this.app.debug('Worker restart failed: ' + err.message));
+        resolve([]);
+      }, timeoutMs);
+    });
+    return Promise.race([detectPromise, timeoutPromise]);
+  }
+
   // Terminates the worker thread and frees its heap.
   terminate() {
     if (this.worker) {

@@ -1,3 +1,4 @@
+const { shouldFire } = require('./plugin/watchdog');
 const path = require('path');
 const fs = require('fs');
 const CameraDiscovery = require('./plugin/camera-discovery');
@@ -193,6 +194,42 @@ module.exports = function(app) {
       }
 
       this.running = false;
+      this.startedAt = Date.now();
+      this.lastFrameAt = null;
+      this._watchdogFired = false;
+      const watchdogThresholdMs = (options.detection_interval || 5) * 3 * 1000;
+      this.watchdogInterval = setInterval(() => {
+        if (shouldFire(this.lastFrameAt, this.startedAt, Date.now(), watchdogThresholdMs) && !this._watchdogFired) {
+          this._watchdogFired = true;
+          app.handleMessage('signalk-forward-watch', {
+            updates: [{
+              values: [{
+                path: 'notifications.forwardwatch.watchdog',
+                value: {
+                  state: 'alarm',
+                  method: ['visual', 'sound'],
+                  message: 'Forward Watch: no inference frames — system may have stalled. Check camera and service.'
+                }
+              }]
+            }]
+          });
+          app.debug('Watchdog fired — no inference frames');
+        } else if (!shouldFire(this.lastFrameAt, this.startedAt, Date.now(), watchdogThresholdMs) && this._watchdogFired) {
+          this._watchdogFired = false;
+          app.handleMessage('signalk-forward-watch', {
+            updates: [{
+              values: [{
+                path: 'notifications.forwardwatch.watchdog',
+                value: {
+                  state: 'nominal',
+                  message: null
+                }
+              }]
+            }]
+          });
+          app.debug('Watchdog cleared — inference frames resumed');
+        }
+      }, (options.detection_interval || 5) * 1000);
       this.interval = setInterval(async () => {
         if (this.running) return; // skip if previous inference still in progress
         this.running = true;
@@ -200,7 +237,7 @@ module.exports = function(app) {
           const framePath = await this.grabber.grabFrame(this.rtspUrl);
           if (!framePath) return;
 
-          const detections = await this.detector.detect(framePath, options.confidence_threshold || 0.4) || [];
+          const detections = await this.detector.detectWithTimeout(framePath, options.confidence_threshold || 0.4, (options.detection_interval || 5) * 2 * 1000) || [];
 
           // Get boat position from Signal K
           const boatLat = app.getSelfPath('navigation.position.value.latitude') || null;
@@ -220,6 +257,7 @@ module.exports = function(app) {
 
           // Send to Signal K with alert tracker state management and current SOG
           this.skOutput.sendDetections(enriched, currentSogMs);
+          this.lastFrameAt = Date.now();
           
           if (options.opencpn_enabled !== false) this.ocpnOutput.sendDetections(enriched);
         } catch (err) {
@@ -235,6 +273,7 @@ module.exports = function(app) {
     stop: function() {
       app.debug('Stopping Forward Watch plugin');
       if (this.interval) clearInterval(this.interval);
+      if (this.watchdogInterval) clearInterval(this.watchdogInterval);
       if (this.grabber) this.grabber.stop();
       if (this.detector) this.detector.terminate();
       if (this.skOutput) this.skOutput.reset();
