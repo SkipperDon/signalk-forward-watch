@@ -2,76 +2,66 @@
 
 ---
 
-## v0.1.1 — Released (hotfix)
-- Fixed: `detection_interval` schema had `maximum: 30` — users could not set the 300s workaround from the UI
-- Default interval changed to 300s (avoids event loop blocking on Pi 4 until v0.2.0)
-- README: Signal K v2.22.1+ recommended (earlier versions have unrelated AIS TCP memory leak)
+## Released
 
-## v0.1.0 — Released
-- Custom YOLOv8n marine model (21,719 training images, 100 epochs)
-- 6 detection classes: ship, boat, debris, buoy, kayak, log
-- ONVIF auto-discovery + manual RTSP
-- Signal K notifications and `environment.forwardWatch.detections` path
-- OpenCPN integration via fake AIS vessels
-- Published on GitHub Releases
+### v0.2.7 — 2026-12-12
+- **Inference watchdog** — fires `notifications.forwardwatch.watchdog` alarm when no inference frames for `detection_interval × 3`s; auto-restarts ONNX worker on stall
+- **headingTrue unit fix** — `navigation.headingTrue` converted from radians to degrees before target positioning (targets were placed in the wrong direction at all headings except near-zero)
+- Expanded detection classes: docks and people added
+- Test suite: 29/29 passing (`test/watchdog.test.js`, `test/gps-calculator.test.js`)
 
-**Known issue in v0.1.0:** ONNX inference runs on the Signal K main event loop thread.
-Inference takes ~1.6s on Pi 4. At the default 30s interval this causes GPS, AIS, and engine
-data to freeze during each detection cycle. `maximum: 30` in the schema also prevented users
-from raising the interval as a workaround. Fixed in v0.1.1.
+### v0.2.6 — 2026-10-30
+- **Camera bearing offset** — `camera_bearing_offset` config option; set the direction the camera faces (0=bow, 90=starboard, 180=stern, 270=port); detections plotted correctly for any camera mounting position
+
+### v0.2.5 — 2026-10-07
+- **AlertTracker** — stateful alarm logic; alarm after 3 consecutive detections or immediately when target ≤ 75 m; clears after 2 unseen frames; no alarms while vessel is stopped (< `stopped_speed_kn`)
+- Fixed BUG-235: false alarms while moored
+- Fixed BUG-244: alarm state never cleared
+
+### v0.2.4 — 2026-09-10
+- ONNX model bundled with package (no separate download on first install)
+- Existence guard on model path — clean failure if model missing
+
+### v0.2.3 — 2026-04-21
+- Fixed geodesy ESM/CJS incompatibility — replaced with inline Vincenty haversine; all detections were silently dropped on Node 22+
+
+### v0.2.0 — 2026-03-11
+- ONNX inference moved to Node.js Worker thread — Signal K main event loop no longer blocked during inference (~470 MB model loaded once in worker heap)
+
+### v0.1.1 — 2026-02-28
+- Hotfix: `detection_interval` schema `maximum: 30` prevented users from raising the interval as a workaround for event loop blocking
+
+### v0.1.0 — 2026-02-20
+- Initial release — YOLOv8n + EfficientNet-483 ONNX pipeline; 6 marine classes; ONVIF auto-discovery; Signal K notifications; OpenCPN integration via fake AIS vessels
 
 ---
 
-## v0.2.0 — Planned
+## v0.3.0 — Planned
 
 ### Goal
-Move ONNX inference off the Signal K event loop so the server stays fully responsive
-during detection, and restore detection to a useful frequency (60s).
+Replace fake AIS vessel targets with proper Signal K sensor target contexts, enabling correct integration with collision tooling and target fusion.
 
 ### Changes
 
-**Worker thread architecture**
-- New `src/onnx-worker.js` — loads model once, runs inference in its own V8 thread
-- Main plugin sends camera frame to worker via `postMessage`
-- Worker posts detections back; plugin publishes to Signal K
-- Signal K event loop never blocked regardless of inference time
+**Signal K sensor targets (`targets.camera:<id>`)**
+- Each tracked detection published as `targets.camera:<id>` with stable per-object ID across frames
+- Per-object tracker (IoU overlap or bearing+class match across the detection interval)
+- Fake AIS vessel output kept as an optional mode for OpenCPN and MFDs over NMEA 0183
+- When `signalk-collision-alerts` announces `collisionAlerts = { evaluatesTargets: true }`, Forward Watch alarms stand down — no duplicate alerts
+- Contributes bearing-only range data to Signal K RFC signalk-server#3127
 
-**ONNX Runtime session tuning for Raspberry Pi**
-```js
-options.intraOpNumThreads = 1;
-options.addConfigEntry("session.intra_op.allow_spinning", "0");
-options.executionMode = 'sequential';
-```
-Prevents ONNX internal thread pool from busy-spinning between inferences —
-significantly reduces idle CPU on edge devices.
+**Why this matters**
+- Currently two objects of the same class share one vessel context — only the last-processed detection is shown
+- `signalk-target-fusion` can incorrectly link a radar target to a fake FW vessel as a real AIS ship
+- Skipper hears two alarms (FW notification + collision-alerts) for the same object
 
-**Detection interval**
-- Default: 60s (was 300s workaround)
-- Configurable in plugin settings UI
-- Worker persists between cycles — no V8 respawn overhead per detection
-
-**Worker lifecycle**
-- Spawned in `plugin.start()`, terminated in `plugin.stop()`
-- Worker crash: logged + auto-restart (does not crash Signal K)
-
-**npm publish**
-- Unblock npm account (sign-in broken as of v0.1.0)
-- Publish `signalk-forward-watch@0.2.0`
-
-### Expected results
-
-| | v0.1.0 | v0.2.0 |
-|--|--------|--------|
-| Signal K blocked during inference | Yes (~2 min) | No |
-| Detection frequency | 300s (workaround) | 60s |
-| Pi CPU during inference | ~58% | ~25% |
-| Idle CPU burn (ONNX spin-wait) | High | Low |
+**Contributor**
+- @dirkwa has proposed this direction (Issue #7) and offered to help with a PR once tracker design is agreed
 
 ---
 
-## v0.3.0 — Future ideas
-- Model download on first run (no manual wget step)
-- Retrain model with more debris / low-visibility samples
-- Night mode detection (infrared camera support)
-- Distance estimation from bounding box size
-- Alert escalation: notify → alarm → autopilot waypoint injection
+## Hardware notes
+
+- Tested on Raspberry Pi 4B and Pi 5 (bare-metal, Signal K as systemd service)
+- Pi 5 + Hailo-8L AI HAT+: driver stack in progress; Hailo cannot accelerate the ONNX worker directly but model conversion path under investigation
+- Thermal / FLIR cameras: model trained on RGB; grayscale or pseudo-colour may produce detections at reduced confidence — annotated thermal frames welcome as training data
