@@ -8,15 +8,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [0.2.7] — 2026-12-12
 
 ### Added
-- **Inference watchdog** (`plugin/watchdog.js`, BUG-328) — fires `notifications.forwardwatch.watchdog` alarm when no inference frames are received for `detection_interval × 3` seconds; clears automatically on recovery. Includes `detectWithTimeout()` in `plugin/detector.js` that auto-restarts the ONNX worker on stall.
-- Detection classes expanded: description now includes docks and people.
+
+**Inference watchdog (BUG-328)**
+
+The ONNX inference pipeline can stall silently if the worker thread hangs or the camera RTSP stream drops unexpectedly. Previously, the plugin would stop producing detections with no indication to the skipper.
+
+The watchdog fires `notifications.forwardwatch.watchdog` (state: alarm, visual + sound) when no inference frames are received for `detection_interval × 3` seconds. It clears automatically when inference resumes.
+
+New files and changes:
+- `plugin/watchdog.js` — pure `shouldFire(lastFrameAt, startedAt, now, thresholdMs)` function; testable without a Signal K instance
+- `plugin/detector.js` — `detectWithTimeout()` — `Promise.race` between the inference call and a configurable timeout; on timeout, terminates and restarts the ONNX worker automatically; `clearTimeout` on normal completion prevents spurious restarts
+- `index.js` — tracks `lastFrameAt` per detection cycle; watchdog runs on the same interval as detection and clears the notification when frames resume
+
+**Expanded detection classes**
+
+Docks and people added to the detection class list alongside ship, boat, debris, buoy, kayak, and log.
 
 ### Fixed
-- **headingTrue unit conversion** — `navigation.headingTrue` from Signal K is in radians; `GpsCalculator` expects degrees. At heading East (90°), targets were placed ~88° off. Conversion (`× 180 / Math.PI`) applied before passing to `GpsCalculator`. Thanks to @macjl for the report (PR #5).
+
+**headingTrue unit conversion**
+
+Signal K stores `navigation.headingTrue` in radians (Signal K specification: all angular values are in radians). `GpsCalculator.calculate()` is documented and coded to expect degrees. The result was that at any heading other than near-zero, virtual targets were placed in completely the wrong position.
+
+| Actual heading | SK value (rad) | Passed as degrees (bug) | Positional error |
+|---|---|---|---|
+| North (0°) | 0 | 0° | 0° — coincidentally correct |
+| East (90°) | 1.571 | 1.57° | 88.4° off |
+| South (180°) | 3.142 | 3.14° | 176.9° off — targets placed nearly opposite |
+| West (270°) | 4.712 | 4.71° | 265.3° off |
+
+Fix applied in `index.js`: `(app.getSelfPath('navigation.headingTrue.value') || 0) * (180 / Math.PI)`.
+
+Reported by @macjl (PR #5). SOG (`navigation.speedOverGround`, used for stopped-vessel suppression) was verified correct — `alert-state.js` already converts m/s → knots before threshold comparison.
 
 ### Tests
-- `test/watchdog.test.js` — 5 cases covering `shouldFire()` logic and `detectWithTimeout()` timeout behaviour.
-- `test/gps-calculator.test.js` — 8 cases covering cardinal headings, the radians-as-degrees bug case explicitly, camera bearing offset, GPS-unavailable, and distance clamping.
+
+- `test/watchdog.test.js` (new) — 5 cases: `shouldFire()` threshold logic with and without a prior frame, `detectWithTimeout()` stall timeout and empty-array return
+- `test/gps-calculator.test.js` (new) — 8 cases: cardinal headings (N/E/S/W), radians-as-degrees bug reproduced and fixed case, `camera_bearing_offset` (stern camera reversal), GPS-unavailable null return, distance clamping for large bounding boxes
+- Full suite: **29 pass / 0 fail / 3 skip**
+
+### Pull requests reviewed
+
+- **PR #5** — headingTrue unit conversion (macjl) — accepted; fix applied and tested above
+- **PR #4** — multiple AIS targets per class (macjl) — declined; the `targets.camera:<id>` per-object tracker planned for v0.3.0 addresses this more completely than expanding the fake MMSI range
+- **PR #3** — managed FFmpeg container grabber (macjl) — declined; targets containerised Signal K deployments; Forward Watch runs on bare-metal Pi with Signal K as a systemd service
+
+### Lab deployment
+
+Deployed to lab Pi 192.168.1.237 at `/home/d3kos/.signalk/node_modules/signalk-forward-watch/` on 2026-12-12. Signal K restarted; version confirmed `0.2.7`.
 
 ---
 
