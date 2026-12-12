@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.2.7] — 2026-12-12
+
+### Added
+- **Inference watchdog** (`plugin/watchdog.js`, BUG-328) — fires `notifications.forwardwatch.watchdog` alarm when no inference frames are received for `detection_interval × 3` seconds; clears automatically on recovery. Includes `detectWithTimeout()` in `plugin/detector.js` that auto-restarts the ONNX worker on stall.
+- Detection classes expanded: description now includes docks and people.
+
+### Fixed
+- **headingTrue unit conversion** — `navigation.headingTrue` from Signal K is in radians; `GpsCalculator` expects degrees. At heading East (90°), targets were placed ~88° off. Conversion (`× 180 / Math.PI`) applied before passing to `GpsCalculator`. Thanks to @macjl for the report (PR #5).
+
+### Tests
+- `test/watchdog.test.js` — 5 cases covering `shouldFire()` logic and `detectWithTimeout()` timeout behaviour.
+- `test/gps-calculator.test.js` — 8 cases covering cardinal headings, the radians-as-degrees bug case explicitly, camera bearing offset, GPS-unavailable, and distance clamping.
+
+---
+
 ## [0.2.6] — 2026-10-30
 
 ### Added

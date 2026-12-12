@@ -242,7 +242,7 @@ module.exports = function(app) {
           // Get boat position from Signal K
           const boatLat = app.getSelfPath('navigation.position.value.latitude') || null;
           const boatLon = app.getSelfPath('navigation.position.value.longitude') || null;
-          const boatHeading = app.getSelfPath('navigation.headingTrue.value') || 0;
+          const boatHeading = (app.getSelfPath('navigation.headingTrue.value') || 0) * (180 / Math.PI);
 
           // Enrich detections with GPS position
           const enriched = detections.map(d => {
