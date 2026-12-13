@@ -63,20 +63,28 @@ Targets containerized SK deployments. FW runs on bare-metal Pi with SK as a syst
 ## Architecture — v0.3.0
 
 ### PROPOSAL: Publish as targets.camera:* (Issue #7 from dirkwa)
-**Status:** Response drafted — awaiting Don's reply to issue  
-**Summary:** Signal K now documents `targets.camera:<id>` as the proper context for camera sensor contacts. The current fake-AIS approach (vessels.urn:mrn:imo:mmsi:800000001–006) has three problems:
-1. Two objects of the same class share one vessel context — position jumps between them
-2. `signalk-target-fusion` may link a radar target to "FW-BOAT" as a real AIS ship
-3. Double alarms: FW `notifications.forwardWatch.*` + `signalk-collision-alerts` both fire for the same object
+**Status:** DESIGN LOCKED — dirkwa confirmed tracker algorithm 2026-12-13. PR offer accepted.
 
-**Proposed direction:**
-- Publish each tracked detection as `targets.camera:<id>` with stable per-object ID across frames
-- Keep fake AIS vessels as an opt-in for OpenCPN/MFD compatibility over NMEA 0183
-- When `signalk-collision-alerts` announces `collisionAlerts = { evaluatesTargets: true }`, FW alarms stand down
-- Bearing-only range (box-size estimate) is acknowledged rough — contribute real-world data to RFC SignalK/signalk-server#3127
+**Tracker algorithm (Dirk, 2026-12-13 — ACCEPTED):**
+- Convert each detection to true bearing: `boatHeading + cameraOffset + frameAngle`
+- Keep box height as range proxy (unchanged from current approach)
+- Greedy match to existing tracks of same class: nearest predicted bearing within ~5° gate AND box-height ratio 0.5–2.0
+- **New track:** requires 2 consecutive detections — single false positives never surface
+- **Lost track:** coasts 2–3 missed frames, then drops and publishes null (per sensor-targets convention)
+- **IDs:** monotonic counter, never reused while plugin runs → `targets.camera:<camera>-<n>`
+- Crossing same-class boats may swap IDs — acceptable; fusion/collision alerts recover on next frames
+- **Adaptive interval:** shorten to 1–2 s while tracks are active (makes all matching more reliable)
 
-**Key design question before implementation:** tracker strategy for stable per-object IDs (IoU overlap? bearing+class match across the 5s interval?)  
-**Contributor:** dirkwa has offered to help with a PR once direction is agreed.
+**Class split for bearing-only targets (Dirk, 2026-12-13 — ACCEPTED — key insight):**
+- `debris`, `log`, `buoy`: publish position (rough range) + speed=0 → `signalk-collision-alerts` CAN evaluate (CPA from own motion is meaningful for stationary objects)
+- `boat`, `kayak`, `ship`: publish position only, omit course+speed → collision-alerts skips these → FW's own alarm stays on for these classes
+- Result: one alarm per object, no duplicates, no lost coverage
+
+**Remaining design questions:**
+- Interval reduction trigger: threshold for "something is in frame" (active track count ≥ 1?)
+- Bearing accuracy data for SK RFC signalk-server#3127: collect from real-world deployments
+
+**Next step:** Dirk to open PR for tracker + targets.camera output. Fake AIS kept as opt-in.
 
 ---
 
