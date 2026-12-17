@@ -5,6 +5,26 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.2.8] — 2026-12-17
+
+### Changed
+
+**v3.0 detection model — 8-class YOLOv8n trained on 97,897 images**
+
+Replaces the single-class (ship-only) v2.x model with a full 8-class model trained on 97,897 images and 243,756 annotations from 11 open-licence sources (CC BY 4.0 / GPL 3).
+
+Classes: ship, boat, debris, buoy, kayak, log, dock, person
+
+Training results (100 epochs, RTX 3060 Ti):
+- mAP50: 0.733
+- mAP50-95: 0.445
+
+Known gaps in this release: log and dock recall is low due to limited training samples for those classes. Person recall is approximately 42% — detections are reported but false negatives are possible. Targeted data collection planned for v3.1.
+
+Model file: `models/forward-watch.onnx` (12 MB, YOLOv8n ONNX, imgsz=640)
+
+---
+
 ## [0.2.7] — 2026-12-12
 
 ### Added
