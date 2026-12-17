@@ -9,7 +9,7 @@ const ort = require('onnxruntime-node');
 const sharp = require('sharp');
 const fs = require('fs');
 
-const CLASS_NAMES = ['ship', 'boat', 'debris', 'buoy', 'kayak', 'log'];
+const { CLASS_NAMES } = require('./classes');
 const IMG_SIZE = 640;
 
 let session = null;
@@ -54,7 +54,7 @@ parentPort.on('message', async (msg) => {
   }
 });
 
-// YOLOv8 ONNX output shape: [1, 4+num_classes, num_anchors] = [1, 10, 8400]
+// YOLOv8 ONNX output shape: [1, 4+num_classes, num_anchors] = [1, 12, 8400]
 function parseOutput(tensor, confidenceThreshold) {
   const data = tensor.data;
   const numClasses = CLASS_NAMES.length;

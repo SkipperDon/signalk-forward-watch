@@ -1,14 +1,16 @@
 // Writes forward watch detections into Signal K as fake vessels
 // OpenCPN reads them via its existing Signal K connection and displays them as AIS targets
 
-// Fake MMSIs — use range 800000001-800000006 (won't conflict with real vessels)
+// Fake MMSIs — use range 800000001-800000008 (won't conflict with real vessels)
 const CLASS_MMSI = {
   ship:   'urn:mrn:imo:mmsi:800000001',
   boat:   'urn:mrn:imo:mmsi:800000002',
   debris: 'urn:mrn:imo:mmsi:800000003',
   buoy:   'urn:mrn:imo:mmsi:800000004',
   kayak:  'urn:mrn:imo:mmsi:800000005',
-  log:    'urn:mrn:imo:mmsi:800000006'
+  log:    'urn:mrn:imo:mmsi:800000006',
+  dock:   'urn:mrn:imo:mmsi:800000007',
+  person: 'urn:mrn:imo:mmsi:800000008'
 };
 
 const CLASS_LABEL = {
@@ -17,7 +19,9 @@ const CLASS_LABEL = {
   debris: 'FW-DEBRIS',
   buoy:   'FW-BUOY',
   kayak:  'FW-KAYAK',
-  log:    'FW-LOG'
+  log:    'FW-LOG',
+  dock:   'FW-DOCK',
+  person: 'FW-PERSON'
 };
 
 class OpenCPNOutput {
