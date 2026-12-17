@@ -44,17 +44,36 @@ installations running the same Signal K version; not yet validated on OpenPlotte
 | **Camera Password** | — | RTSP/ONVIF login password |
 | **RTSP URL** | auto | Full RTSP stream URL. If left blank, the plugin runs ONVIF discovery using the IP/user/pass above. Enter manually to skip discovery: `rtsp://user:pass@ip:554/stream1` |
 | **Detection interval (seconds)** | `300` | How often to grab a frame and run detection. Lower = more CPU. Default 300s is conservative; v0.2.0+ worker thread allows 60s on Raspberry Pi 4 without impacting Signal K. |
+| **Detection interval while something is in view (seconds)** | `2` | Used instead of the detection interval while an object is in view or was just seen, so it is followed reliably from frame to frame. |
 | **Alert cooldown (seconds)** | `30` | Minimum time between repeat alerts for the same target type and quadrant. Prevents alarm flooding. |
 | **Enable audio alarm** | `false` | Plays a system beep on detection within 100m. Requires audio output on the host. |
 | **Confidence threshold** | `0.4` | Minimum detection confidence (0–1). Lower = more detections but more false positives. 0.4 is a good starting point. |
-| **Show detections in OpenCPN** | `true` | Sends detections to OpenCPN as AIS targets on the chart. Requires boat GPS. |
+| **Publish detections as Signal K sensor targets** | `true` | Each object in view becomes a `targets.camera:*` context (see [Sensor targets](#sensor-targets)). Requires boat GPS. |
+| **Also show detections as fake AIS vessels** | `false` | Also writes detections as fake AIS vessels, one per class, for OpenCPN and chart plotters fed over NMEA 0183. Requires boat GPS. |
 | **Camera bearing offset** | `0` | Direction the camera faces relative to the bow. `0` = bow, `180` = stern, `90` = starboard, `270` = port. Use this if your camera is not mounted facing forward — detections will be plotted in the correct direction on the chart. |
+
+---
+
+## Sensor targets
+
+Each object the camera follows is published as its own Signal K context, in the server's [sensor targets convention](https://github.com/SignalK/signalk-server/blob/master/docs/develop/plugins/sensor_targets.md):
+
+```
+targets.camera:forward-watch-<class>-<n>
+```
+
+- An object appears once it is seen in two frames in a row, so a single false detection never shows. It keeps its number while it stays in view; numbers are not reused while the plugin runs.
+- `navigation.position` is the estimated position (bearing from the camera, rough range from the box size).
+- Objects that barely move (debris, buoy, log, dock, person) also get `navigation.speedOverGround` = `0`. Boats, kayaks and ships get no course or speed: the camera cannot measure them.
+- When an object is missed in three frames in a row, its position, course and speed are set to `null`.
+
+Chart plotters that read sensor targets (e.g. Freeboard-SK) show them, a fusion plugin such as `signalk-target-fusion` can link them to the AIS vessel they are, and `signalk-collision-alerts` raises collision alarms for the stationary ones from your own motion.
 
 ---
 
 ## Chart Plotter Integration
 
-When **Show detections in OpenCPN** is enabled, each detected object is written into Signal K as a vessel with a dedicated fake MMSI. Chart plotters that can read Signal K or NMEA 0183 AIS data will display them as AIS targets.
+When **Also show detections as fake AIS vessels** is enabled, each detected object is written into Signal K as a vessel with a dedicated fake MMSI. Chart plotters that can read Signal K or NMEA 0183 AIS data will display them as AIS targets.
 
 | Detection | Chart label | MMSI |
 |-----------|-------------|------|
@@ -144,6 +163,8 @@ Updated every detection interval. Always present — empty array `[]` when nothi
 ### `notifications.forwardWatch.<class_name>`
 
 A Signal K notification is sent for any detection **within 100m**. One notification path per class. Respects the alert cooldown setting.
+
+While `signalk-collision-alerts` runs and sensor targets are published, it raises the alarms for the stationary classes (debris, buoy, log, dock, person) and Forward Watch's own alarm for them stands down, so one object raises one alarm. Objects closer than **Alert immediately when closer than** still raise Forward Watch's immediate alarm. Boats, kayaks and ships always keep Forward Watch's own alarm.
 
 **Severity levels:**
 

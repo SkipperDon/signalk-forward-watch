@@ -7,6 +7,11 @@ const Detector = require('./plugin/detector');
 const GpsCalculator = require('./plugin/gps-calculator');
 const SignalkOutput = require('./plugin/signalk-output');
 const OpenCPNOutput = require('./plugin/opencpn-output');
+const CameraTracker = require('./plugin/camera-tracker');
+const { TargetOutput, STATIONARY_CLASSES } = require('./plugin/target-output');
+const CollisionAlertsWatch = require('./plugin/collision-alerts-watch');
+
+const NO_CLASSES = new Set();
 
 const MODEL_PATH = path.join(__dirname, 'models', 'forward-watch.onnx');
 
@@ -51,6 +56,14 @@ module.exports = function(app) {
           minimum: 2,
           maximum: 600
         },
+        active_detection_interval: {
+          type: 'number',
+          title: 'Detection interval in seconds while something is in view',
+          description: 'Shorter than the detection interval, so objects are followed reliably from frame to frame.',
+          default: 2,
+          minimum: 1,
+          maximum: 600
+        },
         alert_cooldown: {
           type: 'number',
           title: 'Seconds before re-alerting same target',
@@ -68,10 +81,17 @@ module.exports = function(app) {
           minimum: 0,
           maximum: 1
         },
+        camera_targets: {
+          type: 'boolean',
+          title: 'Publish detections as Signal K sensor targets',
+          description: 'Each object in view becomes a targets.camera context that chart plotters, collision alarm and target fusion plugins read.',
+          default: true
+        },
         opencpn_enabled: {
           type: 'boolean',
-          title: 'Show detections in OpenCPN',
-          default: true
+          title: 'Also show detections as fake AIS vessels',
+          description: 'For OpenCPN and chart plotters fed over NMEA 0183 that do not read Signal K sensor targets. One fake vessel per class.',
+          default: false
         },
         stopped_speed_kn: {
           type: 'number',
@@ -131,6 +151,11 @@ module.exports = function(app) {
       });
       
       this.ocpnOutput = new OpenCPNOutput(app);
+      this.tracker = new CameraTracker();
+      this.targetOutput = new TargetOutput(app);
+      this.collisionAlerts = new CollisionAlertsWatch();
+      this.collisionAlerts.start(app);
+      const cameraTargets = options.camera_targets !== false;
 
       // Load ONNX model
       await this.detector.init();
@@ -193,7 +218,6 @@ module.exports = function(app) {
         }
       }
 
-      this.running = false;
       this.startedAt = Date.now();
       this.lastFrameAt = null;
       this._watchdogFired = false;
@@ -230,14 +254,20 @@ module.exports = function(app) {
           app.debug('Watchdog cleared — inference frames resumed');
         }
       }, (options.detection_interval || 5) * 1000);
-      this.interval = setInterval(async () => {
-        if (this.running) return; // skip if previous inference still in progress
-        this.running = true;
+      const idleMs = (options.detection_interval || 5) * 1000;
+      const activeMs = Math.min(idleMs, (options.active_detection_interval || 2) * 1000);
+
+      // Identifies this start's loop, so a frame still in flight at stop() publishes nothing.
+      const loop = {};
+      this.loop = loop;
+
+      const detectOnce = async () => {
         try {
           const framePath = await this.grabber.grabFrame(this.rtspUrl);
           if (!framePath) return;
 
           const detections = await this.detector.detectWithTimeout(framePath, options.confidence_threshold || 0.4, (options.detection_interval || 5) * 2 * 1000) || [];
+          if (this.loop !== loop) return;
 
           // Get boat position from Signal K
           const boatLat = app.getSelfPath('navigation.position.value.latitude') || null;
@@ -255,29 +285,47 @@ module.exports = function(app) {
             } : {});
           });
 
+          const tracks = this.tracker.update(enriched);
+          if (cameraTargets) this.targetOutput.send(tracks);
+
+          // signalk-collision-alerts judges the stationary targets from our own motion.
+          const handedOverClasses = cameraTargets && this.collisionAlerts.running() ? STATIONARY_CLASSES : NO_CLASSES;
+
           // Send to Signal K with alert tracker state management and current SOG
-          this.skOutput.sendDetections(enriched, currentSogMs);
+          this.skOutput.sendDetections(enriched, currentSogMs, handedOverClasses);
           this.lastFrameAt = Date.now();
-          
-          if (options.opencpn_enabled !== false) this.ocpnOutput.sendDetections(enriched);
+
+          if (options.opencpn_enabled === true) this.ocpnOutput.sendDetections(enriched);
         } catch (err) {
           app.debug('Detection loop error: ' + err.message);
-        } finally {
-          this.running = false;
         }
-      }, (options.detection_interval || 5) * 1000);
+      };
+
+      // Frames come faster while something is in view, so it is followed reliably.
+      const scheduleNext = () => {
+        this.timer = setTimeout(async () => {
+          await detectOnce();
+          if (this.loop === loop) scheduleNext();
+        }, this.tracker.following() ? activeMs : idleMs);
+      };
+      scheduleNext();
 
       this.unsubscribeSOG = unsubscribeSOG;
     },
 
     stop: function() {
       app.debug('Stopping Forward Watch plugin');
-      if (this.interval) clearInterval(this.interval);
+      this.loop = null;
+      if (this.timer) clearTimeout(this.timer);
       if (this.watchdogInterval) clearInterval(this.watchdogInterval);
       if (this.grabber) this.grabber.stop();
       if (this.detector) this.detector.terminate();
       if (this.skOutput) this.skOutput.reset();
       if (this.unsubscribeSOG) this.unsubscribeSOG();
+      if (this.collisionAlerts) this.collisionAlerts.stop();
+      if (this.tracker && this.targetOutput) {
+        this.targetOutput.send({ updated: [], lost: this.tracker.reset() });
+      }
     }
   };
 

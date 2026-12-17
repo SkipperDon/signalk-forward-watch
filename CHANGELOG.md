@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+
+**Sensor targets (`targets.camera:*`)** — each object the camera follows is published as its own Signal K context, in the server's sensor targets convention, so plotters, target fusion and collision alarm plugins see one target per object instead of one fake vessel per class. A tracker matches detections across frames by true bearing, class and box size; an object is published after two frames and set to `null` after three missed ones. Stationary classes carry speed 0.
+
+**Faster frames while something is in view** — the new *Detection interval while something is in view* (default 2 s) replaces the detection interval while an object is followed.
+
+### Changed
+
+- While `signalk-collision-alerts` runs, Forward Watch's own alarms for the stationary classes stand down (except the immediate alarm), so one object raises one alarm.
+- The fake AIS vessels are now opt-in (*Also show detections as fake AIS vessels*, off by default). Turn it on for OpenCPN or NMEA 0183 chart plotters.
+
+---
+
 ## [0.2.9] — 2026-12-18
 
 ### Fixed

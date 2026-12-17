@@ -31,14 +31,21 @@ class SignalkOutput {
    * Process detections and vessel SOG to manage alert state
    * @param {Array} detections - Detection objects with class_name, confidence, distance, etc
    * @param {number|null} sogMs - Speed Over Ground in m/s
+   * @param {Set<string>} [handedOverClasses] - Classes whose placed detections another plugin raises alarms for
    */
-  sendDetections(detections, sogMs = null) {
+  sendDetections(detections, sogMs = null, handedOverClasses = new Set()) {
+    const isUrgent = d => typeof d.distance === 'number' && d.distance <= (this.options.immediate_alert_m ?? 75);
+    // The life-safety override stays here; anything else that was published
+    // with a position is left to the other plugin's alarm.
+    const alarming = (detections || [])
+      .filter(d => isUrgent(d) || !(handedOverClasses.has(d.class_name) && d.position));
+
     // Extract class names from detections
-    const classesSeen = (detections || []).map(d => d.class_name).filter(Boolean);
+    const classesSeen = alarming.map(d => d.class_name).filter(Boolean);
 
     // Calculate urgent classes: objects within dangerous proximity (life-safety override)
-    const urgentClasses = (detections || [])
-      .filter(d => typeof d.distance === 'number' && d.distance <= (this.options.immediate_alert_m ?? 75))
+    const urgentClasses = alarming
+      .filter(isUrgent)
       .map(d => d.class_name)
       .filter(Boolean);
 
