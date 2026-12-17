@@ -1,118 +1,202 @@
-# signalk-forward-watch — Training Data Audit
+# signalk-forward-watch — Training Data Audit (v3.0 Model)
 
-**Purpose:** Identify and license-clear every source that makes up the 21,719-image training set for a public community model collaboration with Karl-Erik Gustafsson (vision-ai / archipelago project).
+**Purpose:** Document every source used to train the v3.0 detection model shipped in signalk-forward-watch v0.2.8, for license compliance and community model collaboration.
 
-**Status:** PRIMARY SOURCE IDENTIFIED — one license check remaining (see action item)
-**Last updated:** 2026-12-13
-**How sources were found:** `Y:\backup of d3kos versions\forward-watch-complete.tar.gz` (3.65 GB) + `data.yaml` + training scripts in same directory on network drive TEYKO2SERVER.
-
----
-
-## What was actually used to train the model
-
-The `forward-watch-complete.tar.gz` archive contains two folders:
-
-| Folder in archive | Used? | Notes |
-|---|---|---|
-| `kaggle-datasets/yolov8-ship-detection/v2/` | **YES — primary source** | Full YOLO dataset with images + labels. File naming: `MVI_XXXX_VIS_frameNNN.rf.<hash>.txt` — the `.rf.` suffix is Roboflow's image hash pattern, meaning these images were annotated/processed through Roboflow. `MVI_` prefix matches SeaShips-style video frame naming. |
-| `kaggle-datasets/nasa-marine-debris/nasaa.csv` | **NO — CSV only** | Only a metadata CSV was archived, no images. NASA marine debris contributed nothing to the training images. |
-
-**The fish-training folder** (`Y:\backup of d3kos versions\fish-training\`) is a **completely separate project** — it contains `train_fish_model_483species.py` for a fish species identification model and has nothing to do with forward-watch marine detection.
-
-**The other Roboflow/Kaggle download scripts** (`download_roboflow_datasets.py`, `download_kaggle_datasets.py`) in `C:\Users\donmo\Downloads\` appear to have been preparatory work. The final training used the single dataset in `forward-watch-complete.tar.gz`.
+**Last updated:** 2026-12-17 (v0.2.8 release)
+**Replaces:** v2.x audit (21,719-image single-source dataset, pre-v0.2.8)
 
 ---
 
-## License — CONFIRMED 2026-12-13
+## v3.0 Dataset Summary
 
-| Dataset | Kaggle URL | License | Commercially redistributable |
+| Stat | Value |
+|---|---|
+| **Total images** | 97,897 |
+| **Total annotations** | 243,756 |
+| **Train / Val / Test** | ~78,000 / ~14,000 / ~5,000 |
+| **Classes** | 8 — ship, boat, debris, buoy, kayak, log, dock, person |
+| **Sources** | 11 |
+| **Combined license** | **GPL 3** (copyleft — most restrictive source governs) |
+| **Architecture** | YOLOv8n (nano), 640×640 |
+| **Training** | 100 epochs, patience=20, RTX 3060 Ti |
+| **mAP50** | 0.733 |
+| **mAP50-95** | 0.445 |
+
+---
+
+## Sources
+
+### 1. forward-watch-dataset (original)
+| Field | Value |
+|---|---|
+| **Creator** | amirmo (Kaggle) |
+| **Images** | ~19,500 |
+| **Classes** | ship, boat, debris, buoy, kayak, log |
+| **License** | ⚠️ GPL 3 |
+| **Merge prefix** | `fwd` |
+| **Notes** | Original v0.1.x–v0.2.x training data. Provenance: `MVI_` prefix + `.rf.` Roboflow suffix suggests repackaged SeaShips video frames. Do not redistribute this source independently. GPL 3 governs the combined dataset. |
+
+### 2. Buoys and Boats v3 (clearwater)
+| Field | Value |
+|---|---|
+| **Creator** | clearwater (Roboflow Universe) |
+| **Images** | 7,783 |
+| **Classes** | barge, beacon, boat, bridge, buoy, cruise, fishing_boat, merchant_ship, person, ship, yacht |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `bb` |
+| **Class map** | barge→ship, beacon→buoy, boat→boat, bridge→discard, buoy→buoy, cruise→ship, fishing_boat→boat, merchant_ship→ship, person→person, ship→ship, yacht→boat |
+
+### 3. swimmer--swimmer v2 (maritime-cumkb)
+| Field | Value |
+|---|---|
+| **Creator** | maritime-cumkb (Roboflow Universe) |
+| **Images** | 4,481 |
+| **Classes** | human |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `sw` |
+| **Class map** | human→person |
+| **Notes** | Primary source for person/swimmer class. Added to close the 0% swimmer recall gap identified in Karl-Erik's LaRS benchmark. |
+
+### 4. Marine (no background) v1
+| Field | Value |
+|---|---|
+| **Creator** | marine-object-detection (Roboflow Universe) |
+| **Images** | 3,820 |
+| **Classes** | boat, buoy, sinker, swimmer, trash |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `mnb` |
+| **Class map** | boat→boat, buoy→buoy, sinker→debris, swimmer→person, trash→debris |
+| **Notes** | Only source with `swimmer` labeled in open-water maritime context. Explicit debris mapping via sinker+trash. |
+
+### 5. Marine Object Detection v4 (Abdulla Ahli)
+| Field | Value |
+|---|---|
+| **Creator** | abdulla-ahli-srp96 (Roboflow Universe) |
+| **Images** | 9,679 |
+| **Classes** | Boat, Buoy, Ferry, Flying bird-plane, Kayak, Other, Sail boat, Speed boat, Vessel-ship |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `ahli` |
+| **Class map** | Boat→boat, Buoy→buoy, Ferry→ship, Flying bird-plane→discard, Kayak→kayak, Other→discard, Sail boat→boat, Speed boat→boat, Vessel-ship→ship |
+| **Notes** | Best single source for kayak class. |
+
+### 6. Different types of light buoys v5 (Wuhan University)
+| Field | Value |
+|---|---|
+| **Creator** | Wuhan University of Technology (Roboflow Universe) |
+| **Images** | 2,199 |
+| **Classes** | 13 IALA mark types: lateral (port/starboard), preferred channel, cardinal (N/E/S/W), isolated danger, safe water, special, emergency wreck |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `wuhan` |
+| **Class map** | all 13 IALA classes → buoy |
+| **Notes** | Only dataset with all IALA navigational mark types. Research-grade annotation. |
+
+### 7. final-8classes v3 (seaobjects)
+| Field | Value |
+|---|---|
+| **Creator** | seaobjects-2rxjz (Roboflow Universe) |
+| **Images** | 11,660 |
+| **Classes** | Boat, breakwater, buoy, civilianship, human, lighthouse, oil-rig, passenger-vessel, warship |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `f8` |
+| **Class map** | Boat→boat, breakwater→discard, buoy→buoy, civilianship→ship, human→person, lighthouse→discard, oil-rig→discard, passenger-vessel→ship, warship→ship |
+
+### 8. 8_final_corrected v1 (seaobjects)
+| Field | Value |
+|---|---|
+| **Creator** | seaobjects-2rxjz (Roboflow Universe) |
+| **Images** | 18,883 |
+| **Classes** | Boat, beacon, breakwater, buoy, civilianship, fishing boat, lighthouse, passenger-vessel, rig, sailing boat, tug boat, warship |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `fc` |
+| **Class map** | Boat→boat, beacon→buoy, breakwater→discard, buoy→buoy, civilianship→ship, fishing boat→boat, lighthouse→discard, passenger-vessel→ship, rig→discard, sailing boat→boat, tug boat→ship, warship→ship |
+| **Notes** | Largest single source. `beacon` mapped to buoy for navigational aids diversity. |
+
+### 9. floating-debris v3
+| Field | Value |
+|---|---|
+| **Creator** | Roboflow Universe |
+| **Images** | 739 |
+| **Classes** | floating-debris |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `fd` |
+| **Class map** | floating-debris→debris |
+
+### 10. floating-litter v4
+| Field | Value |
+|---|---|
+| **Creator** | Roboflow Universe |
+| **Images** | 6,354 |
+| **Classes** | bottles, hardplastic, masks, polystyrene, softplastic |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `fl` |
+| **Class map** | all plastic types → debris |
+| **Notes** | Improves debris diversity — plastic litter is common marine hazard. |
+
+### 11. coastlineeagleeye v4
+| Field | Value |
+|---|---|
+| **Creator** | Roboflow Universe |
+| **Images** | 12,799 |
+| **Classes** | boat, jetski, jetty, kayak, person, surfboard |
+| **License** | ✅ CC BY 4.0 |
+| **Merge prefix** | `cl` |
+| **Class map** | boat→boat, jetski→boat, jetty→dock, kayak→kayak, person→person, surfboard→kayak |
+| **Notes** | Primary source for dock class (jetty→dock). Also contributes kayak and person near shorelines. |
+
+---
+
+## Class Coverage
+
+| Class | ID | Sources | Status |
 |---|---|---|---|
-| **YOLOv8 Ship Detection** (amirmo) | `kaggle.com/datasets/amirmo/yolov8-ship-detection` | **GPL 3** | **Yes — with conditions** |
+| ship | 0 | fwd, bb, ahli, f8, fc | ✅ Strong |
+| boat | 1 | fwd, bb, ahli, f8, fc, cl | ✅ Strong |
+| debris | 2 | fwd, mnb, fd, fl | ⚠️ Moderate — plastic litter covered; large floating debris thin |
+| buoy | 3 | fwd, bb, mnb, ahli, wuhan, f8, fc | ✅ Good — all 13 IALA types included |
+| kayak | 4 | ahli, cl | ⚠️ Thin — two sources, limited diversity |
+| log | 5 | fwd only | ❌ Near-zero recall — no additional log data found |
+| dock | 6 | cl (jetty) | ❌ Near-zero recall — jetty only, very limited |
+| person | 7 | bb, sw, mnb, f8, cl | ⚠️ ~42% recall — person-on-vessel covered; swimmer-in-water limited |
 
-### What GPL 3 means for the community model
+---
 
-GPL 3 is a strong **copyleft** license. It is NOT the same as CC BY 4.0.
+## Known Gaps (v3.1 targets)
+
+1. **log** — no new sources found. Single source with limited examples. Needs purpose-built collection or annotation pass on footage with floating logs.
+2. **dock** — jetty-only images. Needs marina/harbour imagery with boat slips, pontoons, dock structures.
+3. **person / swimmer** — person-on-deck is covered; person-in-water (man overboard scenario) is limited. Needs aquatic/rescue footage.
+4. **small distant targets** — all models below 5% recall on targets <32px (Karl-Erik's LaRS finding). Dataset images are predominantly medium/close range.
+
+---
+
+## License Summary
+
+10 of 11 sources are CC BY 4.0. Source 1 (original forward-watch-dataset) is GPL 3.
+
+**Combined dataset license: GPL 3** (copyleft — most restrictive source governs).
 
 | Permitted | Required |
 |---|---|
-| ✅ Share / redistribute the dataset | ⚠️ Anyone you share it with must also receive it under GPL 3 |
+| ✅ Share / redistribute | ⚠️ Recipients must receive it under GPL 3 |
 | ✅ Commercial use | ⚠️ Any combined dataset must also be GPL 3 |
-| ✅ Modify and build on it | ⚠️ Karl-Erik's combined model/dataset would need to be GPL 3 or compatible |
-| ✅ Train a model on it | ❓ Whether trained model weights are a "derivative work" is legally unsettled — most practitioners treat weights as not bound by GPL, but this is not established law |
+| ✅ Train a model on it | ❓ Whether trained weights are a derivative work is legally unsettled |
 
-### Key implication for collaboration
-
-You CAN share the 21.7k images with Karl-Erik under GPL 3. He CAN use them. But:
-
-1. The combined dataset must be released as GPL 3
-2. Karl-Erik's `vision-ai` plugin is currently MIT-licensed — combining GPL 3 training data into a jointly-distributed dataset does not automatically relicense his plugin code, but the **dataset itself** must stay GPL 3
-3. Karl-Erik needs to know this upfront — he may prefer to keep his training data separate if he wants to retain MIT licensing flexibility
-
-### The model weights question
-
-`forward-watch.onnx` and `best.pt` are currently distributed as part of the Apache 2.0 `signalk-forward-watch` package. If GPL 3 training data makes the weights a derivative work, the plugin license should be GPL 3 (not Apache 2.0). This is a known gray area in ML law — most practitioners ignore it, but it's worth noting if the project becomes high-profile.
-
-### Recommendation
-
-Tell Karl-Erik: "The training data is GPL 3. The combined dataset will need to be GPL 3 as well. The model weights license is a gray area — practically speaking this hasn't been an issue in the SK ecosystem, but you should know before we combine datasets."
-
-If he's comfortable with GPL 3 for the shared dataset (and separately MIT for the plugin code), proceed.
+The plugin code (Apache 2.0) and model weights license are separate questions from the dataset license.
 
 ---
 
-## Classes in the training data (from data.yaml)
+## Datasets Evaluated but Not Used
 
-The model was trained with **6 classes** (original v0.1.0 scope):
-
-| ID | Class |
-|---|---|
-| 0 | ship |
-| 1 | boat |
-| 2 | debris |
-| 3 | buoy |
-| 4 | kayak |
-| 5 | log |
-
-**Image count:** The archive contains 25,668 label files. The README states 21,719 — the gap (~4k) is YOLO background images (empty label files, no detections). Both numbers are correct; 21,719 is the count of images with at least one annotated object.
-
-**Note:** `dock` and `person` were added to the class list in v0.2.7 but the training data for them is not in the archive — these classes were added to the model schema but may have little/no training data behind them yet. This is consistent with their 0.0% recall on LaRS.
+| Dataset | Images | Reason |
+|---|---|---|
+| USV (ding hangzi) | 7,470 | License not confirmed |
+| 2maritime | 6,530 | License not confirmed |
+| Buoys (marine-object-detection) | 602 | License not confirmed |
+| Cardinal Buoy Detection | 110 | Wuhan dataset has all 13 IALA classes |
+| Navigation_mark (pukyong) | 76 | Too small |
+| 7_final / 4_final (seaobjects) | 19,100 each | Likely same base images as 8_final_corrected |
+| ships-rqvmw | 9,640 | Likely overlaps with buoys-and-boats |
 
 ---
 
-## Priority gaps for the community model (from Karl-Erik's LaRS benchmark)
-
-Regardless of the license outcome, these gaps need new data before a community model is meaningfully better:
-
-1. **Swimmer/person** — 0.0% recall in forward-watch (class added to schema but no training data)
-2. **Buoy diversity** — 0.0% recall across ALL three models on LaRS-style buoys
-3. **Small vessels at distance** — all models below 5% recall on targets <32px
-
-Karl-Erik's ABOships-PLUS is CC BY 4.0 (confirmed) and covers vessels well. If the amirmo dataset also clears, the combined set covers ships + small craft + debris. Person/swimmer data would still need to be sourced separately.
-
----
-
-## Training configuration (from data.yaml + training script)
-
-- Architecture: YOLOv8n (nano) — `yolov8n.pt` base
-- Epochs: 100
-- Batch: 8 (8GB VRAM safe on RTX 3060 Ti)
-- Image size: 640×640
-- GPU: RTX 3060 Ti
-- Training time: ~12–24 hours
-
----
-
-## Coordination with Karl-Erik
-
-Don's forum post asked: GitHub repo, Hugging Face, or Roboflow workspace?
-
-Wait for Karl-Erik's answer. Once the amirmo license is confirmed, reply with: (a) what you can contribute, (b) the class breakdown, and (c) the agreed platform.
-
----
-
-*Sources found 2026-12-13:*
-- `Y:\backup of d3kos versions\forward-watch-complete.tar.gz` — training archive on TEYKO2SERVER NAS
-- `Y:\backup of d3kos versions\data.yaml` — YOLO dataset config (path: `C:\kaggle-datasets\yolov8-ship-detection`)
-- `Y:\backup of d3kos versions\train_forward_watch_FINAL.py` — training script
-- `C:\Users\donmo\Downloads\download_roboflow_datasets.py` — preparatory script (not used in final training)
-- `C:\Users\donmo\Downloads\download_kaggle_datasets.py` — preparatory script (not used in final training)
+*Built S286–S288 2026-12-14 to 2026-12-17. Merge script: `ml-merge/merge_datasets.py`. Contact: GitHub Issues.*
