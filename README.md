@@ -64,6 +64,8 @@ When **Show detections in OpenCPN** is enabled, each detected object is written 
 | buoy | FW-BUOY (confidence%) | 800000004 |
 | kayak | FW-KAYAK (confidence%) | 800000005 |
 | log | FW-LOG (confidence%) | 800000006 |
+| dock | FW-DOCK (confidence%) | 800000007 |
+| person | FW-PERSON (confidence%) | 800000008 |
 
 Each class uses a fixed MMSI so the same target updates in place on the chart rather than spawning new ones on every detection cycle.
 
@@ -175,6 +177,8 @@ A Signal K notification is sent for any detection **within 100m**. One notificat
 | `buoy` | Navigation buoy |
 | `kayak` | Kayak or small paddle craft |
 | `log` | Floating log or deadhead |
+| `dock` | Dock, pier or pontoon |
+| `person` | Person, e.g. a swimmer in the water |
 
 ---
 
