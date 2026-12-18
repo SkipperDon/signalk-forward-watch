@@ -5,6 +5,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.2.9] — 2026-12-18
+
+### Fixed
+
+**dock and person classes never reported (detector-worker.js, opencpn-output.js)**
+
+The v3.0 model (shipped in v0.2.8) outputs 8 classes, but `CLASS_NAMES` in `detector-worker.js` only listed the original 6. `parseOutput` used `CLASS_NAMES.length` as its loop bound, so class 6 (dock) and class 7 (person) scores were never evaluated — a person in frame would never produce a detection regardless of confidence. `CLASS_MMSI` and `CLASS_LABEL` in `opencpn-output.js` also lacked entries for the two new classes, so any detection that did reach the output layer was silently dropped on the fake-AIS path.
+
+Fix: `CLASS_NAMES` extended to all 8 classes; `CLASS_MMSI` and `CLASS_LABEL` updated with `dock` / `FW-DOCK` (MMSI 800000007) and `person` / `FW-PERSON` (MMSI 800000008). No model change — this restores output that the model was already producing.
+
+---
+
 ## [0.2.8] — 2026-12-17
 
 ### Changed

@@ -8,7 +8,9 @@ const CLASS_MMSI = {
   debris: 'urn:mrn:imo:mmsi:800000003',
   buoy:   'urn:mrn:imo:mmsi:800000004',
   kayak:  'urn:mrn:imo:mmsi:800000005',
-  log:    'urn:mrn:imo:mmsi:800000006'
+  log:    'urn:mrn:imo:mmsi:800000006',
+  dock:   'urn:mrn:imo:mmsi:800000007',
+  person: 'urn:mrn:imo:mmsi:800000008'
 };
 
 const CLASS_LABEL = {
@@ -17,7 +19,9 @@ const CLASS_LABEL = {
   debris: 'FW-DEBRIS',
   buoy:   'FW-BUOY',
   kayak:  'FW-KAYAK',
-  log:    'FW-LOG'
+  log:    'FW-LOG',
+  dock:   'FW-DOCK',
+  person: 'FW-PERSON'
 };
 
 class OpenCPNOutput {
