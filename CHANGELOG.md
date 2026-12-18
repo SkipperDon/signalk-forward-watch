@@ -15,8 +15,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Changed
 
+- **Breaking**: `opencpn_enabled` now defaults to `false` and controls the "Also show detections as fake AIS vessels" option only. Upgrading from v0.2.x: enable this option in plugin settings to restore OpenCPN/NMEA 0183 output.
 - While `signalk-collision-alerts` runs, Forward Watch's own alarms for the stationary classes stand down (except the immediate alarm), so one object raises one alarm.
-- The fake AIS vessels are now opt-in (*Also show detections as fake AIS vessels*, off by default). Turn it on for OpenCPN or NMEA 0183 chart plotters.
 
 ---
 
